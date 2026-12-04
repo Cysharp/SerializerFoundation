@@ -5,7 +5,7 @@ SerializerFoundation
 
 High performance serialization infrastructure for C#. The package targets netstandard2.0, netstandard2.1 and net9.0 or greater.
 
-SerializerFoundation is extracted from the [MessagePack-CSharp v4](https://github.com/MessagePack-CSharp/MessagePack-CSharp/tree/v4) rewrite; its [performance that outclasses other serializers](https://github.com/MessagePack-CSharp/MessagePack-CSharp/pull/2294) is built on this foundation. A serializer needs a forward-only buffer, and it needs to support several input and output types such as `Span<byte>`, `IBufferWriter<byte>` and `ReadOnlySequence<byte>`. SerializerFoundation abstracts these behind `IWriteBuffer` and `IReadBuffer`, and provides a buffer layer optimized so that the JIT can specialize code per buffer type.
+SerializerFoundation is extracted from the [MessagePack-CSharp v4](https://github.com/Cysharp/MessagePack-CSharp/) rewrite; its performance that outclasses other serializers is built on this foundation. A serializer needs a forward-only buffer, and it needs to support several input and output types such as `Span<byte>`, `IBufferWriter<byte>` and `ReadOnlySequence<byte>`. SerializerFoundation abstracts these behind `IWriteBuffer` and `IReadBuffer`, and provides a buffer layer optimized so that the JIT can specialize code per buffer type.
 
 Beyond serializers, it is also suited to any binary reading and writing, such as implementing a network protocol or laying out a database format.
 
