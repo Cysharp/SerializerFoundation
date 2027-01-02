@@ -131,9 +131,10 @@ public ref struct ReadOnlySequenceReadBuffer : IReadBuffer
             // (whose window is then empty with nothing pending, since Advance cannot pass the data).
             // Commit into the window itself; there is no next segment and nothing to stitch.
             committedConsumed += currentConsumed;
-            currentSpan = currentSpan.Slice((int)currentConsumed);
+            var rest = currentSpan.Slice((int)currentConsumed);
+            currentSpan = rest;
             currentConsumed = 0;
-            return currentSpan;
+            return rest;
         }
 
         if (currentConsumed != 0)
@@ -143,10 +144,14 @@ public ref struct ReadOnlySequenceReadBuffer : IReadBuffer
             currentConsumed = 0;
         }
 
-        // currentSpan is now exhausted, so the next segment is the new window
-        currentSpan = sequence.FirstSpan;
+        // currentSpan is now exhausted, so the next segment is the new window.
+        // The window is kept in a local and returned from it, not read back from the field: the field is written as
+        // a pointer and a length, and returning it reads both in one 16 byte load, which the processor cannot take
+        // from the two stores that are still on their way and waits for (see BufferWriterWriteBuffer.GetSpanSlow).
+        var window = sequence.FirstSpan;
+        currentSpan = window;
 
-        if (currentSpan.Length == 0 && sequence.Length != 0)
+        if (window.Length == 0 && sequence.Length != 0)
         {
             // Empty segment but data remains: walk to the next non-empty segment and
             // serve it WHOLE — returning an empty window here would be misread as
@@ -164,10 +169,11 @@ public ref struct ReadOnlySequenceReadBuffer : IReadBuffer
                 }
                 segmentStart = position;
             }
-            currentSpan = sequence.FirstSpan;
+            window = sequence.FirstSpan;
+            currentSpan = window;
         }
 
-        return currentSpan;
+        return window;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -180,7 +186,9 @@ public ref struct ReadOnlySequenceReadBuffer : IReadBuffer
         if (window.Length >= sizeHint)
         {
             // currentSpan satisfies sizeHint
-            span = window;
+            // Slice(0) hands the window over as a pointer and a length, the way CommitAndReposition returned it;
+            // a plain copy moves the 16 bytes in one load and waits for those two stores (see CommitAndReposition)
+            span = window.Slice(0);
             return true;
         }
 
@@ -213,7 +221,7 @@ public ref struct ReadOnlySequenceReadBuffer : IReadBuffer
         }
         sequence.Slice(0, sizeHint).CopyTo(stitched);
         currentSpan = stitched;
-        span = currentSpan;
+        span = stitched; // from the local, see CommitAndReposition
         return true;
     }
 
@@ -372,9 +380,11 @@ public struct CompatibleReadOnlySequenceReadBuffer : IReadBuffer
             currentConsumed = 0;
         }
 
-        currentMemory = sequence.First;
+        // from a local, see ReadOnlySequenceReadBuffer.CommitAndReposition
+        var window = sequence.First;
+        currentMemory = window;
 
-        if (currentMemory.Length == 0 && sequence.Length != 0)
+        if (window.Length == 0 && sequence.Length != 0)
         {
             var segmentStart = sequence.Start;
             var position = segmentStart;
@@ -387,10 +397,11 @@ public struct CompatibleReadOnlySequenceReadBuffer : IReadBuffer
                 }
                 segmentStart = position;
             }
-            currentMemory = sequence.First;
+            window = sequence.First;
+            currentMemory = window;
         }
 
-        return currentMemory;
+        return window;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
